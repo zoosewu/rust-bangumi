@@ -11,6 +11,8 @@ import { ParserEditor } from "@/components/shared/ParserEditor"
 import { MonospaceBlock } from "@/components/shared/MonospaceBlock"
 import { InfoSection } from "@/components/shared/InfoSection"
 import { InfoItem } from "@/components/shared/InfoItem"
+import { EntityLink } from "@/components/shared/EntityLink"
+import { EpisodeList } from "@/pages/anime-series/EpisodeList"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -57,6 +59,18 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
       }),
     [],
   )
+
+  const { data: seasons, isLoading: loadingSeasons } = useEffectQuery(
+    () =>
+      Effect.gen(function* () {
+        const api = yield* CoreApi
+        return yield* api.getSubscriptionEpisodes(subscription.subscription_id)
+      }),
+    [subscription.subscription_id],
+  )
+  // 過濾規則、解析器變更後重新載入集數
+  const [episodesVersion, setEpisodesVersion] = useState(0)
+  const reloadEpisodes = () => setEpisodesVersion((v) => v + 1)
 
   const { mutate: doUpdate, isLoading: saving } = useEffectMutation(
     (req: { name?: string; fetch_interval_minutes?: number; is_active?: boolean; preferred_downloader_id?: number | null }) =>
@@ -194,22 +208,44 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
           />
         </InfoSection>
 
-        {/* Sub-tabs for filter rules and parsers */}
-        <Tabs defaultValue="filters">
+        <Tabs defaultValue="episodes">
           <TabsList variant="line">
+            <TabsTrigger value="episodes">{t("subscriptions.episodes")}</TabsTrigger>
             <TabsTrigger value="filters">{t("dialog.filterRules", "Filter Rules")}</TabsTrigger>
             <TabsTrigger value="parsers">{t("dialog.parsers", "Parsers")}</TabsTrigger>
           </TabsList>
+          <TabsContent value="episodes" className="mt-4 space-y-6">
+            {(seasons ?? []).map((season) => (
+              <div key={season.series_id} className="space-y-2">
+                <EntityLink
+                  type="anime"
+                  id={season.series_id}
+                  name={`${season.anime_title} S${season.series_no}`}
+                  className="text-sm font-medium"
+                />
+                <EpisodeList
+                  seriesId={season.series_id}
+                  episodes={season.episodes}
+                  reloadKey={episodesVersion}
+                />
+              </div>
+            ))}
+            {!loadingSeasons && (seasons ?? []).length === 0 && (
+              <p className="text-sm text-muted-foreground">{t("animeSeries.noLinks", "No links for this season.")}</p>
+            )}
+          </TabsContent>
           <TabsContent value="filters" className="mt-4">
             <FilterRuleEditor
               targetType="fetcher"
               targetId={subscription.subscription_id}
+              onRulesChange={reloadEpisodes}
             />
           </TabsContent>
           <TabsContent value="parsers" className="mt-4">
             <ParserEditor
               createdFromType="subscription"
               createdFromId={subscription.subscription_id}
+              onParsersChange={reloadEpisodes}
             />
           </TabsContent>
         </Tabs>

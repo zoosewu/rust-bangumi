@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/subscriptions/{subscription_id}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 訂閱提供的季與集數 */
+        get: operations["get_subscription_episodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/subtitle-groups": {
         parameters: {
             query?: never;
@@ -423,6 +440,12 @@ export interface components {
             /** Format: int32 */
             series_id: number;
             source_hash: string;
+            /**
+             * Format: int32
+             * @description 提供這個版本的訂閱（手動建立的連結沒有）
+             */
+            subscription_id?: number | null;
+            subscription_name?: string | null;
             title?: string | null;
             url: string;
         };
@@ -640,6 +663,16 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             subscription_id: number;
+        };
+        /** @description 訂閱提供的某一季與集數（訂閱頁依集數顯示用） */
+        SubscriptionSeasonEpisodes: {
+            anime_title: string;
+            /** @description 這個訂閱提供的集數（遞增） */
+            episodes: number[];
+            /** Format: int32 */
+            series_id: number;
+            /** Format: int32 */
+            series_no: number;
         };
         SubtitleGroupRequest: {
             group_name: string;
@@ -1428,6 +1461,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeasonResponse"];
+                };
+            };
+            /** @description Database error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_subscription_episodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription ID */
+                subscription_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionSeasonEpisodes"][];
                 };
             };
             /** @description Database error */

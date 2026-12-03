@@ -171,6 +171,7 @@
     "url": "網址"
   },
   "subscriptions": {
+    "episodes": "集數",
     "title": "訂閱",
     "interval": "間隔",
     "lastFetched": "上次擷取",
@@ -456,6 +457,8 @@
     "chosenKeptInLibrary": "其他版本已在媒體庫的檔案保留，新版本同步後會放進同一集",
     "chooseFailed": "改用版本失敗",
     "manualChoice": "手動指定",
-    "notUsed": "未採用"
+    "notUsed": "未採用",
+    "versionsToChoose": "{{count}} 個版本待選擇",
+    "noVersionInUse": "沒有採用的版本"
   }
 }

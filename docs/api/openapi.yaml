@@ -852,7 +852,9 @@ paths:
       tags:
         - Links
       summary: 獲取動畫連結
-      description: 依動畫 ID 獲取動畫連結（僅回傳未過濾的連結）
+      description: |
+        依季（動畫）ID 取得所有連結（含被過濾的），附字幕組、最新下載狀態與來源訂閱
+        （`subscription_id` / `subscription_name`，經由原始項目；手動建立的連結為 null）
       operationId: getAnimeLinks
       parameters:
         - name: anime_id
@@ -879,9 +881,9 @@ paths:
         - Links
       summary: 這一集改用指定的版本
       description: |
-        把這個 link 設為它那一集（同季、同字幕組、同集數）的手動指定版本（`manual_choice`）：
-        不受過濾規則影響；同集其他版本改為 `resolved`，它們下載中或已下載未同步的下載連 torrent 與檔案一起取消，
-        已在媒體庫的檔案保留；該集的衝突標為已解決；之後同集出現的新版本也自動不採用。最後派送被選版本。
+        把這個 link 設為它那一集（同季同一集，不分字幕組）的手動指定版本（`manual_choice`）：
+        不受過濾規則影響；同集其他版本改為 `resolved`，它們下載中或已下載未同步的下載連 torrent 與檔案一起取消；
+        已在媒體庫的檔案等被選版本同步完成後才移除；該集的衝突標為已解決；之後同集出現的新版本也自動不採用。最後派送被選版本。
       operationId: chooseLinkVersion
       parameters:
         - name: link_id
@@ -1595,6 +1597,41 @@ paths:
                     type: string
         '404':
           description: 訂閱不存在
+
+  /subscriptions/{id}/episodes:
+    get:
+      tags: [Subscriptions]
+      summary: 訂閱提供的季與集數
+      description: 經由訂閱的原始項目找出它提供的連結，依季分組列出集數（訂閱頁依集數顯示用）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 季與集數
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seasons:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        series_id:
+                          type: integer
+                        anime_title:
+                          type: string
+                        series_no:
+                          type: integer
+                        episodes:
+                          type: array
+                          items:
+                            type: integer
 
   /subscriptions/{id}/detect-conflicts:
     post:

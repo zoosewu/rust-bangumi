@@ -191,9 +191,22 @@ pub struct AnimeLinkRichResponse {
     pub manual_choice: bool,
     pub conflicting_link_ids: Vec<i32>,
     pub download: Option<DownloadInfo>,
+    /// 提供這個版本的訂閱（手動建立的連結沒有）
+    pub subscription_id: Option<i32>,
+    pub subscription_name: Option<String>,
     #[schema(value_type = String, format = DateTime)]
     #[serde(serialize_with = "crate::serde_utils::naive_datetime_utc::serialize")]
     pub created_at: NaiveDateTime,
+}
+
+/// 訂閱提供的某一季與集數（訂閱頁依集數顯示用）
+#[derive(Debug, Serialize, Clone, PartialEq, ToSchema)]
+pub struct SubscriptionSeasonEpisodes {
+    pub series_id: i32,
+    pub anime_title: String,
+    pub series_no: i32,
+    /// 這個訂閱提供的集數（遞增）
+    pub episodes: Vec<i32>,
 }
 
 // ============ ConflictingLink DTO (for list_conflicting_links) ============

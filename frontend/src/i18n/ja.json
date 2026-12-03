@@ -171,6 +171,7 @@
     "url": "URL"
   },
   "subscriptions": {
+    "episodes": "エピソード",
     "title": "サブスクリプション",
     "interval": "間隔",
     "lastFetched": "最終取得",
@@ -450,6 +451,8 @@
     "chosenKeptInLibrary": "他のバージョンのライブラリ内ファイルは残ります。新しいバージョンは同じ話として同期されます",
     "chooseFailed": "バージョンを切り替えられませんでした",
     "manualChoice": "手動指定",
-    "notUsed": "未使用"
+    "notUsed": "未使用",
+    "versionsToChoose": "{{count}} 件のバージョンから選択待ち",
+    "noVersionInUse": "使用中のバージョンなし"
   }
 }

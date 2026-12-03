@@ -7,7 +7,7 @@ import {
   AggregatedSearchResponseSchema,
   DetailResponseSchema,
 } from "@/schemas/search"
-import { AnimeWork, Anime, Season, SubtitleGroup, AnimeLink, AnimeRich, AnimeLinkRich, AnimeCoverImage, ConflictingLink, type ChooseLinkVersionResult } from "@/schemas/anime"
+import { AnimeWork, Anime, Season, SubtitleGroup, AnimeLink, AnimeRich, AnimeLinkRich, AnimeCoverImage, ConflictingLink, type ChooseLinkVersionResult, SubscriptionSeasonEpisodes } from "@/schemas/anime"
 import { FilterRule, FilterPreviewResponse } from "@/schemas/filter"
 import { TitleParser, ParserPreviewResponse, ParserWithReparseResponse, DeleteWithReparseResponse } from "@/schemas/parser"
 import { Subscription } from "@/schemas/subscription"
@@ -248,6 +248,12 @@ const makeCoreApi = Effect.gen(function* () {
         HttpClientRequest.get(`/api/core/links/${animeId}`),
         Schema.Struct({ links: Schema.Array(AnimeLinkRich) }),
       ).pipe(Effect.map((r) => r.links)),
+
+    getSubscriptionEpisodes: (subscriptionId) =>
+      fetchJson(
+        HttpClientRequest.get(`/api/core/subscriptions/${subscriptionId}/episodes`),
+        Schema.Struct({ seasons: Schema.Array(SubscriptionSeasonEpisodes) }),
+      ).pipe(Effect.map((r) => r.seasons)),
 
     chooseLinkVersion: (linkId) =>
       client

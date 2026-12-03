@@ -117,9 +117,23 @@ export const AnimeLinkRich = Schema.Struct({
   manual_choice: Schema.Boolean,
   conflicting_link_ids: Schema.Array(Schema.Number),
   download: Schema.NullOr(DownloadInfo),
+  /** 提供這個版本的訂閱（手動建立的連結沒有） */
+  subscription_id: Schema.NullOr(Schema.Number),
+  subscription_name: Schema.NullOr(Schema.String),
   created_at: Schema.String,
 })
 export type AnimeLinkRich = typeof AnimeLinkRich.Type
+
+/** 訂閱提供的某一季與集數 */
+export const SubscriptionSeasonEpisodes = Schema.Struct({
+  series_id: Schema.Number,
+  anime_title: Schema.String,
+  series_no: Schema.Number,
+  episodes: Schema.Array(Schema.Number),
+})
+export type SubscriptionSeasonEpisodes = typeof SubscriptionSeasonEpisodes.Type
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type _CheckSubscriptionSeasonEpisodes = AssertExtends<components["schemas"]["SubscriptionSeasonEpisodes"], SubscriptionSeasonEpisodes>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 type _CheckAnimeLinkRich = AssertExtends<components["schemas"]["AnimeLinkRichResponse"], AnimeLinkRich>
 

@@ -829,6 +829,45 @@
         }
       }
     },
+    "/api/core/subscriptions/{subscription_id}/episodes": {
+      "get": {
+        "tags": [
+          "Links"
+        ],
+        "summary": "訂閱提供的季與集數",
+        "operationId": "get_subscription_episodes",
+        "parameters": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "description": "Subscription ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubscriptionSeasonEpisodes"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Database error"
+          }
+        }
+      }
+    },
     "/api/core/subtitle-groups": {
       "get": {
         "tags": [
@@ -1180,6 +1219,16 @@
           },
           "source_hash": {
             "type": "string"
+          },
+          "subscription_id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "提供這個版本的訂閱（手動建立的連結沒有）",
+            "nullable": true
+          },
+          "subscription_name": {
+            "type": "string",
+            "nullable": true
           },
           "title": {
             "type": "string",
@@ -1865,6 +1914,37 @@
             "nullable": true
           },
           "subscription_id": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SubscriptionSeasonEpisodes": {
+        "type": "object",
+        "description": "訂閱提供的某一季與集數（訂閱頁依集數顯示用）",
+        "required": [
+          "series_id",
+          "anime_title",
+          "series_no",
+          "episodes"
+        ],
+        "properties": {
+          "anime_title": {
+            "type": "string"
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "這個訂閱提供的集數（遞增）"
+          },
+          "series_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "series_no": {
             "type": "integer",
             "format": "int32"
           }

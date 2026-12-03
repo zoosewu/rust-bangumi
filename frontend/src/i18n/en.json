@@ -171,6 +171,7 @@
     "url": "URL"
   },
   "subscriptions": {
+    "episodes": "Episodes",
     "title": "Subscriptions",
     "interval": "Interval",
     "lastFetched": "Last Fetched",
@@ -456,6 +457,8 @@
     "chosenKeptInLibrary": "Library files of other versions are kept; the new version is synced into the same episode",
     "chooseFailed": "Could not switch versions",
     "manualChoice": "Chosen",
-    "notUsed": "Not used"
+    "notUsed": "Not used",
+    "versionsToChoose": "{{count}} versions to choose from",
+    "noVersionInUse": "No version in use"
   }
 }

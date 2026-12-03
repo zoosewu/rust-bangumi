@@ -7,7 +7,7 @@ use crate::dto::{
     DownloadInfo, FilterRuleRequest, FilterRuleResponse, ResolveAnimeLinkConflictRequest,
     ResolveByRawItemRequest, ResolveByRawItemResponse, RetryBulkRequest, RetryOneResponse,
     RetryResultResponse, SeasonInfo, SeasonRequest, SeasonResponse, ServiceInfo, SubscriptionInfo,
-    SubtitleGroupRequest, SubtitleGroupResponse, UpdateAnimeRequest,
+    SubscriptionSeasonEpisodes, SubtitleGroupRequest, SubtitleGroupResponse, UpdateAnimeRequest,
 };
 
 #[derive(OpenApi)]
@@ -35,6 +35,7 @@ use crate::dto::{
         crate::handlers::links::get_anime_links,
         crate::handlers::links::list_conflicting_links,
         crate::handlers::links::choose_link_version,
+        crate::handlers::links::get_subscription_episodes,
         crate::handlers::downloads::list_downloads,
         crate::handlers::downloads::retry_one,
         crate::handlers::downloads::retry_bulk,
@@ -58,6 +59,7 @@ use crate::dto::{
         AnimeRichResponse,
         DownloadInfo,
         AnimeLinkRichResponse,
+        SubscriptionSeasonEpisodes,
         ConflictingLinkResponse,
         DashboardStats,
         ServiceInfo,

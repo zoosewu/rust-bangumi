@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::dto::{
     AnimeLinkRequest, AnimeLinkResponse, AnimeLinkRichResponse, ConflictingLinkResponse,
-    DownloadInfo,
+    DownloadInfo, SubscriptionSeasonEpisodes,
 };
 use crate::models::{Anime, AnimeLink, AnimeWork, Download, NewAnimeLink, SubtitleGroup};
 use crate::schema::{
@@ -144,8 +144,30 @@ pub async fn get_anime_links(
         }
     }
 
+    // 每個版本來自哪個訂閱（經由原始項目）
+    let raw_ids: Vec<i32> = links_with_groups
+        .iter()
+        .filter_map(|(l, _)| l.raw_item_id)
+        .collect();
+    let subscription_of: HashMap<i32, (i32, Option<String>)> = raw_anime_items::table
+        .inner_join(subscriptions::table)
+        .filter(raw_anime_items::item_id.eq_any(&raw_ids))
+        .select((
+            raw_anime_items::item_id,
+            subscriptions::subscription_id,
+            subscriptions::name,
+        ))
+        .load::<(i32, i32, Option<String>)>(&mut conn)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(item, sub, name)| (item, (sub, name)))
+        .collect();
+
     let mut results = Vec::new();
     for (link, group) in &links_with_groups {
+        let subscription = link
+            .raw_item_id
+            .and_then(|id| subscription_of.get(&id).cloned());
         let download_info: Option<DownloadInfo> = downloads::table
             .filter(downloads::link_id.eq(link.link_id))
             .order(downloads::updated_at.desc())
@@ -189,6 +211,8 @@ pub async fn get_anime_links(
             manual_choice: link.manual_choice,
             conflicting_link_ids,
             download: download_info,
+            subscription_id: subscription.as_ref().map(|(id, _)| *id),
+            subscription_name: subscription.and_then(|(_, name)| name),
             created_at: link.created_at,
         });
     }
@@ -410,4 +434,129 @@ pub async fn list_conflicting_links(
 
     tracing::info!("Retrieved {} conflicting anime links", results.len());
     (StatusCode::OK, Json(json!({ "conflicts": results })))
+}
+
+/// 訂閱提供的季與集數：經由訂閱的原始項目找出連結，依季分組
+pub(crate) fn subscription_episodes(
+    conn: &mut diesel::PgConnection,
+    subscription_id: i32,
+) -> QueryResult<Vec<SubscriptionSeasonEpisodes>> {
+    let rows: Vec<(i32, String, i32, i32)> = anime_links::table
+        .inner_join(
+            raw_anime_items::table
+                .on(anime_links::raw_item_id.eq(raw_anime_items::item_id.nullable())),
+        )
+        .inner_join(animes::table.inner_join(anime_works::table))
+        .filter(raw_anime_items::subscription_id.eq(subscription_id))
+        .select((
+            animes::anime_id,
+            anime_works::title,
+            animes::series_no,
+            anime_links::episode_no,
+        ))
+        .distinct()
+        .order((
+            anime_works::title.asc(),
+            animes::series_no.asc(),
+            anime_links::episode_no.asc(),
+        ))
+        .load(conn)?;
+
+    let mut seasons: Vec<SubscriptionSeasonEpisodes> = Vec::new();
+    for (series_id, anime_title, series_no, episode) in rows {
+        match seasons.last_mut() {
+            Some(last) if last.series_id == series_id => last.episodes.push(episode),
+            _ => seasons.push(SubscriptionSeasonEpisodes {
+                series_id,
+                anime_title,
+                series_no,
+                episodes: vec![episode],
+            }),
+        }
+    }
+    Ok(seasons)
+}
+
+/// 訂閱提供的季與集數
+#[utoipa::path(
+    get,
+    path = "/api/core/subscriptions/{subscription_id}/episodes",
+    tag = "Links",
+    params(("subscription_id" = i32, Path, description = "Subscription ID")),
+    responses(
+        (status = 200, description = "Success", body = Vec<SubscriptionSeasonEpisodes>),
+        (status = 500, description = "Database error")
+    )
+)]
+pub async fn get_subscription_episodes(
+    State(state): State<AppState>,
+    Path(subscription_id): Path<i32>,
+) -> (StatusCode, Json<serde_json::Value>) {
+    let db = state.db.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut conn = db.get().map_err(|e| e.to_string())?;
+        subscription_episodes(&mut conn, subscription_id).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+    match result {
+        Ok(seasons) => (StatusCode::OK, Json(json!({ "seasons": seasons }))),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": "database_error", "message": e })),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::identity::test_db;
+
+    #[derive(QueryableByName)]
+    struct Id {
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        id: i32,
+    }
+
+    fn insert(conn: &mut diesel::PgConnection, sql: &str) -> i32 {
+        diesel::sql_query(sql).get_result::<Id>(conn).unwrap().id
+    }
+
+    #[test]
+    #[ignore = "needs DATABASE_TEST_URL"]
+    fn a_subscription_lists_only_the_episodes_it_provides() {
+        let mut conn = test_db::conn();
+        let sub = |conn: &mut diesel::PgConnection, url: &str| {
+            insert(conn, &format!("INSERT INTO subscriptions (fetcher_id, source_url, name, created_at, updated_at) SELECT module_id, '{url}', 's', now(), now() FROM service_modules LIMIT 1 RETURNING subscription_id AS id"))
+        };
+        let (mine, other) = (
+            sub(&mut conn, "https://episodes-test-a"),
+            sub(&mut conn, "https://episodes-test-b"),
+        );
+        let work = insert(&mut conn, "INSERT INTO anime_works (title, created_at, updated_at) VALUES ('集數測試', now(), now()) RETURNING work_id AS id");
+        let season = insert(&mut conn, "INSERT INTO seasons (year, season, created_at) VALUES (2094, 'winter', now()) ON CONFLICT (year, season) DO UPDATE SET year = EXCLUDED.year RETURNING season_id AS id");
+        let anime = |conn: &mut diesel::PgConnection, no: i32| {
+            insert(conn, &format!("INSERT INTO animes (work_id, series_no, season_id, created_at, updated_at) VALUES ({work}, {no}, {season}, now(), now()) RETURNING anime_id AS id"))
+        };
+        let (s1, s2) = (anime(&mut conn, 1), anime(&mut conn, 2));
+        let group = insert(&mut conn, "INSERT INTO subtitle_groups (group_name) VALUES ('集數測試組') RETURNING group_id AS id");
+        let link = |conn: &mut diesel::PgConnection, sub: i32, anime: i32, ep: i32, key: &str| {
+            let item = insert(conn, &format!("INSERT INTO raw_anime_items (title, download_url, subscription_id, status, created_at) VALUES ('{key}', 'u-{key}', {sub}, 'parsed', now()) RETURNING item_id AS id"));
+            insert(conn, &format!("INSERT INTO anime_links (anime_id, group_id, episode_no, url, source_hash, raw_item_id) VALUES ({anime}, {group}, {ep}, 'u-{key}', 'episodes-test-{key}', {item}) RETURNING link_id AS id"));
+        };
+        link(&mut conn, mine, s1, 2, "a2");
+        link(&mut conn, mine, s1, 1, "a1");
+        link(&mut conn, mine, s1, 1, "a1v2");
+        link(&mut conn, mine, s2, 1, "b1");
+        link(&mut conn, other, s1, 3, "o3");
+
+        let seasons = subscription_episodes(&mut conn, mine).unwrap();
+        let summary: Vec<(i32, i32, Vec<i32>)> = seasons
+            .into_iter()
+            .map(|s| (s.series_id, s.series_no, s.episodes))
+            .collect();
+        assert_eq!(summary, vec![(s1, 1, vec![1, 2]), (s2, 2, vec![1])]);
+    }
 }

@@ -239,6 +239,10 @@ async fn main() -> anyhow::Result<()> {
                 .patch(handlers::subscriptions::update_subscription),
         )
         .route(
+            "/subscriptions/:id/episodes",
+            get(handlers::links::get_subscription_episodes),
+        )
+        .route(
             "/subscriptions/:id/fetch",
             post(handlers::subscriptions::trigger_fetch_now),
         )
