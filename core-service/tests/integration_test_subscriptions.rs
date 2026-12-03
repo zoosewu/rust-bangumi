@@ -113,6 +113,7 @@ fn insert_test_subscription(
         assigned_at: Some(now),
         auto_selected: false,
         preferred_downloader_id: None,
+        overlap_policy: "first_started".to_string(),
     };
 
     diesel::insert_into(subscriptions::table)

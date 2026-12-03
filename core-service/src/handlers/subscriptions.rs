@@ -29,6 +29,8 @@ pub struct CreateSubscriptionRequest {
     pub config: Option<serde_json::Value>,
     pub source_type: Option<String>,
     pub preferred_downloader_id: Option<i32>,
+    /// 重疊集數怎麼處理（first_started / replace / ask），預設 first_started
+    pub overlap_policy: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, Clone)]
@@ -48,6 +50,7 @@ pub struct SubscriptionResponse {
     pub assigned_at: Option<chrono::NaiveDateTime>,
     pub auto_selected: bool,
     pub preferred_downloader_id: Option<i32>,
+    pub overlap_policy: String,
     pub created_at: chrono::NaiveDateTime,
     pub updated_at: chrono::NaiveDateTime,
 }
@@ -76,6 +79,29 @@ pub struct UpdateSubscriptionRequest {
     pub is_active: Option<bool>,
     // Option<Option<i32>>: 外層 None 表示不更新，內層 None 表示清除
     pub preferred_downloader_id: Option<Option<i32>>,
+    pub overlap_policy: Option<String>,
+}
+
+/// 不認得的重疊集數設定 → 400 的回應
+fn invalid_overlap_policy(
+    policy: &Option<String>,
+) -> Option<(StatusCode, Json<serde_json::Value>)> {
+    policy
+        .as_deref()
+        .filter(|p| crate::services::overlap::OverlapPolicy::parse(p).is_none())
+        .map(|p| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": "invalid_overlap_policy",
+                    "message": format!(
+                        "overlap_policy 必須是 {} 之一，收到 {}",
+                        crate::services::overlap::OverlapPolicy::ALL.join(" / "),
+                        p
+                    )
+                })),
+            )
+        })
 }
 
 // ============ Handlers ============
@@ -85,6 +111,9 @@ pub async fn create_subscription(
     State(state): State<AppState>,
     Json(payload): Json<CreateSubscriptionRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    if let Some(invalid) = invalid_overlap_policy(&payload.overlap_policy) {
+        return invalid;
+    }
     let now = Utc::now().naive_utc();
     let fetch_interval = payload.fetch_interval_minutes.unwrap_or(60);
     let source_type = payload.source_type.unwrap_or_else(|| "rss".to_string());
@@ -178,6 +207,10 @@ pub async fn create_subscription(
                         assigned_at: if auto_selected { None } else { Some(now) },
                         auto_selected,
                         preferred_downloader_id: payload.preferred_downloader_id,
+                        overlap_policy: payload
+                            .overlap_policy
+                            .clone()
+                            .unwrap_or_else(|| "first_started".to_string()),
                     };
 
                     let insert_result = diesel::insert_into(subscriptions::table)
@@ -433,6 +466,7 @@ pub async fn list_subscriptions(
                             assigned_at: s.assigned_at,
                             auto_selected: s.auto_selected,
                             preferred_downloader_id: s.preferred_downloader_id,
+                            overlap_policy: s.overlap_policy,
                             created_at: s.created_at,
                             updated_at: s.updated_at,
                         })
@@ -581,6 +615,9 @@ pub async fn update_subscription(
     Path(subscription_id): Path<i32>,
     Json(payload): Json<UpdateSubscriptionRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    if let Some(invalid) = invalid_overlap_policy(&payload.overlap_policy) {
+        return invalid;
+    }
     let mut conn = match state.db.get() {
         Ok(conn) => conn,
         Err(e) => {
@@ -601,6 +638,7 @@ pub async fn update_subscription(
         && payload.fetch_interval_minutes.is_none()
         && payload.is_active.is_none()
         && payload.preferred_downloader_id.is_none()
+        && payload.overlap_policy.is_none()
     {
         return (
             StatusCode::BAD_REQUEST,
@@ -650,8 +688,29 @@ pub async fn update_subscription(
                 .set(subscriptions::preferred_downloader_id.eq(pref_dl))
                 .execute(&mut conn)?;
         }
+        if let Some(ref policy) = payload.overlap_policy {
+            let target =
+                subscriptions::table.filter(subscriptions::subscription_id.eq(subscription_id));
+            diesel::update(target)
+                .set(subscriptions::overlap_policy.eq(policy))
+                .execute(&mut conn)?;
+        }
         Ok(1)
     })();
+
+    // 改了重疊集數設定：馬上依新設定重新判斷各集要用哪個版本
+    if payload.overlap_policy.is_some() && matches!(result, Ok(rows) if rows > 0) {
+        let dispatch = state.dispatch_service.clone();
+        let detection = state.conflict_detection.clone();
+        tokio::spawn(async move {
+            if let Err(e) = dispatch
+                .detect_conflicts_and_dispatch(&detection, vec![])
+                .await
+            {
+                tracing::warn!("Re-evaluating overlaps after a policy change failed: {}", e);
+            }
+        });
+    }
 
     match result {
         Ok(rows) if rows > 0 => {

@@ -389,6 +389,7 @@ pub mod mock {
                 assigned_at: new_subscription.assigned_at,
                 auto_selected: new_subscription.auto_selected,
                 preferred_downloader_id: new_subscription.preferred_downloader_id,
+                overlap_policy: new_subscription.overlap_policy,
             };
             subs.push(subscription.clone());
             Ok(subscription)
@@ -503,6 +504,7 @@ pub mod mock {
                 assigned_at: None,
                 auto_selected: false,
                 preferred_downloader_id: None,
+                overlap_policy: "first_started".to_string(),
             }
         }
 
@@ -568,6 +570,7 @@ pub mod mock {
                 assigned_at: None,
                 auto_selected: false,
                 preferred_downloader_id: None,
+                overlap_policy: "first_started".to_string(),
             };
 
             let created = repo.create(new_sub).await.unwrap();

@@ -489,6 +489,16 @@ impl DownloadDispatchService {
             .detect_and_mark_conflicts()
             .await
             .map_err(|e| format!("Conflict detection failed, nothing dispatched: {}", e))?;
+        if !detected.set_aside_link_ids.is_empty() {
+            // 被重疊集數設定換掉的版本：進行中的下載取消（已在媒體庫的檔案由新版本同步後取代）
+            if let Err(e) =
+                crate::services::download_cancel::DownloadCancelService::new(self.db_pool.clone())
+                    .cancel_downloads_for_links(&detected.set_aside_link_ids)
+                    .await
+            {
+                tracing::warn!("Failed to cancel downloads of set-aside versions: {}", e);
+            }
+        }
         self.dispatch_new_links(merge_link_ids(link_ids, detected.auto_dispatch_link_ids))
             .await
     }

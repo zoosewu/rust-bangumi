@@ -10,6 +10,7 @@ pub mod filter_recalc;
 pub mod identity;
 pub mod identity_backfill;
 pub mod library_maintenance;
+pub mod overlap;
 pub mod prefilter;
 pub mod registry;
 pub mod reparse;

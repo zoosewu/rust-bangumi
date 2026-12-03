@@ -24,7 +24,8 @@ import {
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "sonner"
-import type { Subscription } from "@/schemas/subscription"
+import type { Subscription, OverlapPolicy } from "@/schemas/subscription"
+import { OverlapPolicySelect } from "./OverlapPolicySelect"
 import type { ServiceModule } from "@/schemas/service-module"
 
 interface SubscriptionDialogProps {
@@ -43,12 +44,14 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
     fetch_interval_minutes: subscription.fetch_interval_minutes,
     is_active: subscription.is_active,
     preferred_downloader_id: subscription.preferred_downloader_id ?? null,
+    overlap_policy: subscription.overlap_policy,
   })
   const [editForm, setEditForm] = useState({
     name: subscription.name ?? "",
     fetch_interval_minutes: subscription.fetch_interval_minutes,
     is_active: subscription.is_active,
     preferred_downloader_id: subscription.preferred_downloader_id ?? null,
+    overlap_policy: subscription.overlap_policy,
   })
 
   const { data: downloaderModules } = useEffectQuery(
@@ -73,7 +76,7 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
   const reloadEpisodes = () => setEpisodesVersion((v) => v + 1)
 
   const { mutate: doUpdate, isLoading: saving } = useEffectMutation(
-    (req: { name?: string; fetch_interval_minutes?: number; is_active?: boolean; preferred_downloader_id?: number | null }) =>
+    (req: { name?: string; fetch_interval_minutes?: number; is_active?: boolean; preferred_downloader_id?: number | null; overlap_policy?: OverlapPolicy }) =>
       Effect.gen(function* () {
         const api = yield* CoreApi
         return yield* api.updateSubscription(subscription.subscription_id, req)
@@ -86,6 +89,9 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
       fetch_interval_minutes: editForm.fetch_interval_minutes,
       is_active: editForm.is_active,
       preferred_downloader_id: editForm.preferred_downloader_id,
+      // 只在改變時送出：改設定會讓 core 重新判斷各集要用哪個版本
+      overlap_policy:
+        editForm.overlap_policy !== savedValues.overlap_policy ? editForm.overlap_policy : undefined,
     }).then(() => {
       toast.success(t("common.saved", "Saved"))
       setSavedValues({ ...editForm })
@@ -187,6 +193,13 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
                   </Select>
                 </div>
               )}
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">{t("subscriptions.overlapPolicy")}</p>
+                <OverlapPolicySelect
+                  value={editForm.overlap_policy}
+                  onChange={(overlap_policy) => setEditForm((f) => ({ ...f, overlap_policy }))}
+                />
+              </div>
             </>
           ) : (
             <>
@@ -199,6 +212,10 @@ export function SubscriptionDialog({ subscription, open, onOpenChange, onSubscri
               <InfoItem
                 label={t("subscriptions.preferredDownloader")}
                 value={preferredDownloaderName}
+              />
+              <InfoItem
+                label={t("subscriptions.overlapPolicy")}
+                value={t(`subscriptions.overlap.${savedValues.overlap_policy}`)}
               />
             </>
           )}

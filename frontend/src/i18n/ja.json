@@ -171,6 +171,8 @@
     "url": "URL"
   },
   "subscriptions": {
+    "overlapPolicy": "重複するエピソード",
+    "overlap": {"first_started": "ダウンロード済み・中のバージョンを残す（先着優先）", "replace": "この購読のバージョンに置き換える", "ask": "エピソードごとに確認する"},
     "episodes": "エピソード",
     "title": "サブスクリプション",
     "interval": "間隔",

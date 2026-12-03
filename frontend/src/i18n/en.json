@@ -171,6 +171,8 @@
     "url": "URL"
   },
   "subscriptions": {
+    "overlapPolicy": "Overlapping episodes",
+    "overlap": {"first_started": "Keep the version already downloading (first started wins)", "replace": "Use this subscription's version", "ask": "Ask me for each episode"},
     "episodes": "Episodes",
     "title": "Subscriptions",
     "interval": "Interval",

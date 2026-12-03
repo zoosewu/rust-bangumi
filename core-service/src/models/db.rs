@@ -459,6 +459,8 @@ pub struct Subscription {
     pub assigned_at: Option<NaiveDateTime>,
     pub auto_selected: bool,
     pub preferred_downloader_id: Option<i32>,
+    /// 重疊集數怎麼處理：first_started / replace / ask（`services::overlap`）
+    pub overlap_policy: String,
 }
 
 // For manual inserts, use sql_query with bind parameters instead
@@ -481,6 +483,8 @@ pub struct NewSubscription {
     pub assigned_at: Option<NaiveDateTime>,
     pub auto_selected: bool,
     pub preferred_downloader_id: Option<i32>,
+    /// 重疊集數怎麼處理：first_started / replace / ask（`services::overlap`）
+    pub overlap_policy: String,
 }
 
 // Compatibility alias for existing code

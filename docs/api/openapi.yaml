@@ -2879,6 +2879,19 @@ components:
           type: string
           description: 來源類型，預設 rss
           example: "rss"
+        overlap_policy:
+          $ref: '#/components/schemas/OverlapPolicy'
+
+    OverlapPolicy:
+      type: string
+      enum: [first_started, replace, ask]
+      default: first_started
+      description: |
+        這個訂閱的版本遇到其他訂閱已有的集數時怎麼處理（一集只留一個版本；同一個訂閱的多個版本仍交給衝突與過濾規則）：
+        - first_started：已開始下載或已下載的版本佔住這一集，這個訂閱的版本不採用；都沒開始時最早出現的佔住
+        - replace：改用這個訂閱的版本，其他訂閱的版本下載中的取消、已在媒體庫的等新版本同步後移除
+        - ask：列為衝突，等使用者選
+        手動指定的版本優先。
 
     SubscriptionResponse:
       type: object
@@ -2921,6 +2934,8 @@ components:
           nullable: true
         auto_selected:
           type: boolean
+        overlap_policy:
+          $ref: '#/components/schemas/OverlapPolicy'
         created_at:
           type: string
           format: date-time
@@ -3812,6 +3827,8 @@ components:
         preferred_downloader_id:
           type: integer
           nullable: true
+        overlap_policy:
+          $ref: '#/components/schemas/OverlapPolicy'
 
     # ============ Filters (additional) ============
     FilterPreviewRequest:

@@ -321,6 +321,8 @@ diesel::table! {
         assigned_at -> Nullable<Timestamp>,
         auto_selected -> Bool,
         preferred_downloader_id -> Nullable<Int4>,
+        #[max_length = 20]
+        overlap_policy -> Varchar,
     }
 }
 

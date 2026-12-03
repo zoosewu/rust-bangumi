@@ -20,6 +20,8 @@ import {
 import { CheckCircle2, Loader2 } from "lucide-react"
 import type { RawAnimeItem } from "@/schemas/download"
 import type { PendingAiResult } from "@/schemas/ai"
+import type { OverlapPolicy } from "@/schemas/subscription"
+import { OverlapPolicySelect } from "./OverlapPolicySelect"
 
 interface CreateSubscriptionWizardProps {
   open: boolean
@@ -46,6 +48,7 @@ export function CreateSubscriptionWizard({
   const [name, setName] = useState(initialName)
   const [interval, setIntervalVal] = useState(initialInterval || "60")
   const [fetcherId, setFetcherId] = useState<number | undefined>(undefined)
+  const [overlapPolicy, setOverlapPolicy] = useState<OverlapPolicy>("first_started")
   const [subscriptionId, setSubscriptionId] = useState<number | undefined>(undefined)
 
   // Step 2 state
@@ -150,6 +153,7 @@ export function CreateSubscriptionWizard({
       setName(initialName)
       setIntervalVal(initialInterval || "60")
       setFetcherId(undefined)
+      setOverlapPolicy("first_started")
       setSubscriptionId(undefined)
       setRawItems([])
       setParserPendings([])
@@ -185,6 +189,7 @@ export function CreateSubscriptionWizard({
     setName("")
     setIntervalVal("60")
     setFetcherId(undefined)
+    setOverlapPolicy("first_started")
     setSubscriptionId(undefined)
     setRawItems([])
     setParserPendings([])
@@ -246,6 +251,7 @@ export function CreateSubscriptionWizard({
         name: name.trim() || undefined,
         fetch_interval_minutes: interval === "" ? 30 : parseInt(interval),
         fetcher_id: fetcherId,
+        overlap_policy: overlapPolicy,
       }),
     ),
   )
@@ -414,6 +420,10 @@ export function CreateSubscriptionWizard({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>{t("subscriptions.overlapPolicy")}</Label>
+            <OverlapPolicySelect value={overlapPolicy} onChange={setOverlapPolicy} />
           </div>
         </div>
       )}

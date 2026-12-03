@@ -171,6 +171,8 @@
     "url": "網址"
   },
   "subscriptions": {
+    "overlapPolicy": "重疊集數",
+    "overlap": {"first_started": "保留已在下載的版本（先開始先贏）", "replace": "改用這個訂閱的版本", "ask": "每集問我"},
     "episodes": "集數",
     "title": "訂閱",
     "interval": "間隔",

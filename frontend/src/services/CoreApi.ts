@@ -4,7 +4,7 @@ import type { AggregatedSearchResponse, DetailResponse } from "@/schemas/search"
 import type { AnimeWork, Anime, Season, SubtitleGroup, AnimeLink, AnimeRich, AnimeLinkRich, AnimeCoverImage, ConflictingLink, ChooseLinkVersionResult, SubscriptionSeasonEpisodes } from "@/schemas/anime"
 import type { FilterRule, FilterPreviewResponse } from "@/schemas/filter"
 import type { TitleParser, ParserPreviewResponse, ParserWithReparseResponse, DeleteWithReparseResponse } from "@/schemas/parser"
-import type { Subscription } from "@/schemas/subscription"
+import type { Subscription, OverlapPolicy } from "@/schemas/subscription"
 import type { ServiceModule } from "@/schemas/service-module"
 import type { RawAnimeItem, DownloadRow, RetryOneResponse, RetryResultResponse, RetryBulkRequest, DownloadOrphansResponse } from "@/schemas/download"
 import type { DashboardStats } from "@/schemas/dashboard"
@@ -104,8 +104,9 @@ export class CoreApi extends Context.Tag("CoreApi")<
       fetch_interval_minutes?: number
       preferred_downloader_id?: number | null
       fetcher_id?: number
+      overlap_policy?: OverlapPolicy
     }) => Effect.Effect<Subscription>
-    readonly updateSubscription: (id: number, req: { name?: string; fetch_interval_minutes?: number; is_active?: boolean; preferred_downloader_id?: number | null }) => Effect.Effect<Subscription>
+    readonly updateSubscription: (id: number, req: { name?: string; fetch_interval_minutes?: number; is_active?: boolean; preferred_downloader_id?: number | null; overlap_policy?: OverlapPolicy }) => Effect.Effect<Subscription>
     readonly deleteSubscription: (id: number, purge?: boolean) => Effect.Effect<void>
     readonly triggerFetch: (subscriptionId: number) => Effect.Effect<void>
     readonly detectConflicts: (subscriptionId: number) => Effect.Effect<void>
