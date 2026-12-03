@@ -253,14 +253,24 @@ export function AnimeDialog({ series, open, onOpenChange }: AnimeDialogProps) {
                 label={t("animeSeries.episodes", "Episodes")}
                 value={`${series.episode_downloaded} / ${series.episode_found}`}
               />
-              <InfoItem
-                label={t("animeSeries.subscriptions", "Subscriptions")}
-                value={
-                  series.subscriptions.length > 0
-                    ? series.subscriptions.map((s) => s.name ?? `#${s.subscription_id}`).join(", ")
-                    : "-"
-                }
-              />
+              <InfoItem label={t("animeSeries.subscriptions", "Subscriptions")}>
+                {series.subscriptions.length > 0 ? (
+                  <ul className="space-y-0.5">
+                    {series.subscriptions.map((s) => (
+                      <li key={s.subscription_id}>
+                        <EntityLink
+                          type="subscription"
+                          id={s.subscription_id}
+                          name={s.name}
+                          className="text-sm"
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm font-medium">-</p>
+                )}
+              </InfoItem>
               {editing ? (
                 <>
                   <EditItem

@@ -21,6 +21,7 @@
     "language": "Language"
   },
   "common": {
+    "copyFailed": "Could not copy. Select the text and copy it manually.",
     "loading": "Loading...",
     "checking": "Checking...",
     "create": "Create",

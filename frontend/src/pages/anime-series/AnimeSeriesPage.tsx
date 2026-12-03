@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { LayoutGrid, List } from "lucide-react"
 import { CoreApi } from "@/services/CoreApi"
 import { useEffectQuery } from "@/hooks/useEffectQuery"
+import { useSelectedFromQuery } from "@/hooks/useSelectedFromQuery"
 import { DataTable } from "@/components/shared/DataTable"
 import type { Column } from "@/components/shared/DataTable"
 import { TagBadge } from "@/components/shared/TagBadge"
@@ -18,7 +19,6 @@ import { useTableSearch } from "@/hooks/useTableSearch"
 
 export default function AnimePage() {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState<AnimeRich | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     return (localStorage.getItem("anime-series-view") as "grid" | "list") ?? "grid"
@@ -36,6 +36,10 @@ export default function AnimePage() {
         return yield* api.getAllAnime({ excludeEmpty: true })
       }),
     [],
+  )
+  const [selected, setSelected] = useSelectedFromQuery<AnimeRich>(
+    seriesList ?? undefined,
+    (s) => s.series_id,
   )
 
   const filteredList = useTableSearch(seriesList ?? [], searchQuery)

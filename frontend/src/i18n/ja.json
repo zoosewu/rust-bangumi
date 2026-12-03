@@ -21,6 +21,7 @@
     "language": "言語"
   },
   "common": {
+    "copyFailed": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
     "loading": "読み込み中...",
     "checking": "確認中...",
     "create": "作成",

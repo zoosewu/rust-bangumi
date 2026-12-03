@@ -1,6 +1,9 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 import { Copy, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { copyText } from "@/lib/copyText"
 
 interface CopyButtonProps {
   text: string
@@ -9,20 +12,15 @@ interface CopyButtonProps {
 }
 
 export function CopyButton({ text, label, copiedLabel }: CopyButtonProps) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
 
-  const handleCopy = async (e: React.MouseEvent) => {
+  const handleCopy = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      const el = document.createElement("textarea")
-      el.value = text
-      el.style.cssText = "position:fixed;opacity:0;pointer-events:none;"
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand("copy")
-      el.remove()
+    const container = e.currentTarget.parentElement ?? document.body
+    if (!(await copyText(text, container))) {
+      toast.error(t("common.copyFailed"))
+      return
     }
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)

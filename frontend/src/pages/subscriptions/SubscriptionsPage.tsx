@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { CoreApi } from "@/services/CoreApi"
 import { useEffectQuery } from "@/hooks/useEffectQuery"
 import { useEffectMutation } from "@/hooks/useEffectMutation"
+import { useSelectedFromQuery } from "@/hooks/useSelectedFromQuery"
 import { DataTable } from "@/components/shared/DataTable"
 import type { Column } from "@/components/shared/DataTable"
 import { StatusBadge } from "@/components/shared/StatusBadge"
@@ -19,7 +20,6 @@ import { formatDateTime } from "@/lib/datetime"
 
 export default function SubscriptionsPage() {
   const { t } = useTranslation()
-  const [selectedSub, setSelectedSub] = useState<Subscription | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{
     id: number
@@ -33,6 +33,10 @@ export default function SubscriptionsPage() {
         return yield* api.getSubscriptions
       }),
     [],
+  )
+  const [selectedSub, setSelectedSub] = useSelectedFromQuery<Subscription>(
+    subscriptions ?? undefined,
+    (s) => s.subscription_id,
   )
 
   const { mutate: deleteSubscription, isLoading: deleting } = useEffectMutation(

@@ -63,7 +63,7 @@ export function EntityLink({ type, id, name, onClick, className }: EntityLinkPro
   if (route) {
     return (
       <Link
-        to={route}
+        to={id != null ? `${route}?id=${id}` : route}
         className={baseClass}
         onClick={(e) => e.stopPropagation()}
       >

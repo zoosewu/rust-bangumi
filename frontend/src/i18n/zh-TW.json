@@ -21,6 +21,7 @@
     "language": "語言"
   },
   "common": {
+    "copyFailed": "無法複製，請手動選取文字複製",
     "loading": "載入中...",
     "checking": "檢查中...",
     "create": "建立",
