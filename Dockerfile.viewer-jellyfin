@@ -13,25 +13,21 @@ COPY viewers/jellyfin/Cargo.toml ./viewers/jellyfin/
 
 RUN awk '/^members/{p=1; print "members = ["; print "    \"shared\","; print "    \"viewers/jellyfin\","; next} p&&/^\]/{p=0; print; next} p{next} {print}' Cargo.toml > /tmp/c && mv /tmp/c Cargo.toml
 
-COPY shared/src ./shared/src
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
-    mkdir -p viewers/jellyfin/src && \
+# 預編譯第三方依賴：shared 與服務都用空的原始碼，所以只有 Cargo.toml / Cargo.lock 變動時這層才失效。
+# 編譯結果留在映像層裡（不用 cache mount），GitHub Actions 的 runner 每次都是新的，只帶得過映像層快取。
+RUN mkdir -p shared/src viewers/jellyfin/src && \
+    touch shared/src/lib.rs viewers/jellyfin/src/lib.rs && \
     echo "fn main() {}" > viewers/jellyfin/src/main.rs && \
-    cargo build --release --package viewer-jellyfin || true && \
-    rm -rf viewers/jellyfin/src
+    cargo build --release --package viewer-jellyfin && \
+    rm -rf shared/src viewers/jellyfin/src
 
+COPY shared/src ./shared/src
 COPY viewers/jellyfin/src ./viewers/jellyfin/src
 COPY viewers/jellyfin/migrations ./viewers/jellyfin/migrations
-RUN find viewers/jellyfin/src -name "*.rs" -exec touch {} +
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
+# 複製進來的檔案時間可能比上面的空殼舊，touch 讓 cargo 重新編譯 shared 與服務本身
+RUN find shared/src viewers/jellyfin/src -name "*.rs" -exec touch {} + && \
     cargo build --release --package viewer-jellyfin && \
-    cp /app/target/release/viewer-jellyfin /usr/local/bin/viewer-jellyfin && \
+    cp target/release/viewer-jellyfin /usr/local/bin/viewer-jellyfin && \
     strip /usr/local/bin/viewer-jellyfin
 
 # 運行階段

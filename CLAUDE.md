@@ -208,7 +208,7 @@ cargo fmt
 cargo clippy
 
 # 構建 Docker 鏡像
-docker build -f core-service/Dockerfile -t bangumi-core:latest .
+docker build -f Dockerfile.core -t bangumi-core:latest .   # 正式映像由 GitHub Actions 建置（.github/workflows/images.yml）
 ```
 
 ## 調試技巧

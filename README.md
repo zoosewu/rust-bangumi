@@ -113,10 +113,20 @@ docker compose -f docker-compose.yaml -f docker-compose.override.yaml up -d
 
 ### 更新至最新版本
 
+每次 push 到 master，GitHub Actions 會建置各服務的 arm64 映像並推到 GHCR（`ghcr.io/zoosewu/rust-bangumi-<服務>`）。
+主機只要拉新映像，依序重啟（viewer 先於 core、core 先於 frontend）：
+
 ```bash
 git pull
-docker compose build --no-cache
+docker compose pull
 docker compose up -d
+```
+
+要固定某個版本時，在 `.env` 設 `IMAGE_TAG=sha-<commit 前 7 碼>`。
+本機自己編譯映像（開發用）：
+
+```bash
+docker compose -f docker-compose.yaml -f docker-compose.override.yaml -f docker-compose.build.yaml build <服務>
 ```
 
 ### 查看服務狀態與日誌

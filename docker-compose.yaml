@@ -81,9 +81,7 @@ services:
   # 核心服務
   # ============================================================================
   core-service:
-    build:
-      context: .
-      dockerfile: Dockerfile.core
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-core:${IMAGE_TAG:-latest}
     container_name: bangumi-core
     depends_on:
       postgres:
@@ -132,9 +130,7 @@ services:
   # Fetcher - Mikanani
   # ============================================================================
   fetcher-mikanani:
-    build:
-      context: .
-      dockerfile: Dockerfile.fetcher-mikanani
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-fetcher-mikanani:${IMAGE_TAG:-latest}
     container_name: bangumi-fetcher-mikanani
     depends_on:
       core-service:
@@ -176,9 +172,7 @@ services:
   # Downloader - qBittorrent
   # ============================================================================
   downloader-qbittorrent:
-    build:
-      context: .
-      dockerfile: Dockerfile.downloader-qbittorrent
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-downloader-qbittorrent:${IMAGE_TAG:-latest}
     container_name: bangumi-downloader-qbittorrent
     depends_on:
       core-service:
@@ -227,9 +221,7 @@ services:
   # Viewer - Jellyfin
   # ============================================================================
   viewer-jellyfin:
-    build:
-      context: .
-      dockerfile: Dockerfile.viewer-jellyfin
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-viewer-jellyfin:${IMAGE_TAG:-latest}
     container_name: bangumi-viewer-jellyfin
     depends_on:
       core-service:
@@ -282,9 +274,7 @@ services:
   # Metadata Service - Bangumi.tv 元資料查詢
   # ============================================================================
   metadata:
-    build:
-      context: .
-      dockerfile: Dockerfile.metadata
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-metadata:${IMAGE_TAG:-latest}
     container_name: bangumi-metadata
     depends_on:
       core-service:
@@ -325,9 +315,7 @@ services:
   # Frontend (Caddy + SPA)
   # ============================================================================
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-frontend:${IMAGE_TAG:-latest}
     container_name: bangumi-frontend
     depends_on:
       core-service:
@@ -357,9 +345,7 @@ services:
   # Downloader - PikPak
   # ============================================================================
   pikpak-downloader:
-    build:
-      context: .
-      dockerfile: Dockerfile.downloader-pikpak
+    image: ${IMAGE_REGISTRY:-ghcr.io/zoosewu}/rust-bangumi-downloader-pikpak:${IMAGE_TAG:-latest}
     container_name: bangumi-downloader-pikpak
     depends_on:
       core-service:

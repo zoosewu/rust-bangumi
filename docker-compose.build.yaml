@@ -1,0 +1,31 @@
+# 本機自己編譯映像（開發用）；正式環境直接用 GitHub Actions 建好的映像（docker-compose.yaml 的 image:）
+# 用法：docker compose -f docker-compose.yaml -f docker-compose.override.yaml -f docker-compose.build.yaml build <服務>
+services:
+  core-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.core
+  fetcher-mikanani:
+    build:
+      context: .
+      dockerfile: Dockerfile.fetcher-mikanani
+  downloader-qbittorrent:
+    build:
+      context: .
+      dockerfile: Dockerfile.downloader-qbittorrent
+  viewer-jellyfin:
+    build:
+      context: .
+      dockerfile: Dockerfile.viewer-jellyfin
+  metadata:
+    build:
+      context: .
+      dockerfile: Dockerfile.metadata
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+  pikpak-downloader:
+    build:
+      context: .
+      dockerfile: Dockerfile.downloader-pikpak

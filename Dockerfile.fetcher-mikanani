@@ -13,24 +13,20 @@ COPY fetchers/mikanani/Cargo.toml ./fetchers/mikanani/
 
 RUN awk '/^members/{p=1; print "members = ["; print "    \"shared\","; print "    \"fetchers/mikanani\","; next} p&&/^\]/{p=0; print; next} p{next} {print}' Cargo.toml > /tmp/c && mv /tmp/c Cargo.toml
 
-COPY shared/src ./shared/src
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
-    mkdir -p fetchers/mikanani/src && \
+# 預編譯第三方依賴：shared 與服務都用空的原始碼，所以只有 Cargo.toml / Cargo.lock 變動時這層才失效。
+# 編譯結果留在映像層裡（不用 cache mount），GitHub Actions 的 runner 每次都是新的，只帶得過映像層快取。
+RUN mkdir -p shared/src fetchers/mikanani/src && \
+    touch shared/src/lib.rs fetchers/mikanani/src/lib.rs && \
     echo "fn main() {}" > fetchers/mikanani/src/main.rs && \
-    cargo build --release --package fetcher-mikanani || true && \
-    rm -rf fetchers/mikanani/src
-
-COPY fetchers/mikanani/src ./fetchers/mikanani/src
-RUN find fetchers/mikanani/src -name "*.rs" -exec touch {} +
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
     cargo build --release --package fetcher-mikanani && \
-    cp /app/target/release/fetcher-mikanani /usr/local/bin/fetcher-mikanani && \
+    rm -rf shared/src fetchers/mikanani/src
+
+COPY shared/src ./shared/src
+COPY fetchers/mikanani/src ./fetchers/mikanani/src
+# 複製進來的檔案時間可能比上面的空殼舊，touch 讓 cargo 重新編譯 shared 與服務本身
+RUN find shared/src fetchers/mikanani/src -name "*.rs" -exec touch {} + && \
+    cargo build --release --package fetcher-mikanani && \
+    cp target/release/fetcher-mikanani /usr/local/bin/fetcher-mikanani && \
     strip /usr/local/bin/fetcher-mikanani
 
 # 運行階段

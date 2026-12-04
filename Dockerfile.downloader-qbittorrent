@@ -13,24 +13,20 @@ COPY downloaders/qbittorrent/Cargo.toml ./downloaders/qbittorrent/
 
 RUN awk '/^members/{p=1; print "members = ["; print "    \"shared\","; print "    \"downloaders/qbittorrent\","; next} p&&/^\]/{p=0; print; next} p{next} {print}' Cargo.toml > /tmp/c && mv /tmp/c Cargo.toml
 
-COPY shared/src ./shared/src
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
-    mkdir -p downloaders/qbittorrent/src && \
+# 預編譯第三方依賴：shared 與服務都用空的原始碼，所以只有 Cargo.toml / Cargo.lock 變動時這層才失效。
+# 編譯結果留在映像層裡（不用 cache mount），GitHub Actions 的 runner 每次都是新的，只帶得過映像層快取。
+RUN mkdir -p shared/src downloaders/qbittorrent/src && \
+    touch shared/src/lib.rs downloaders/qbittorrent/src/lib.rs && \
     echo "fn main() {}" > downloaders/qbittorrent/src/main.rs && \
-    cargo build --release --package downloader-qbittorrent || true && \
-    rm -rf downloaders/qbittorrent/src
-
-COPY downloaders/qbittorrent/src ./downloaders/qbittorrent/src
-RUN find downloaders/qbittorrent/src -name "*.rs" -exec touch {} +
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
     cargo build --release --package downloader-qbittorrent && \
-    cp /app/target/release/downloader-qbittorrent /usr/local/bin/downloader-qbittorrent && \
+    rm -rf shared/src downloaders/qbittorrent/src
+
+COPY shared/src ./shared/src
+COPY downloaders/qbittorrent/src ./downloaders/qbittorrent/src
+# 複製進來的檔案時間可能比上面的空殼舊，touch 讓 cargo 重新編譯 shared 與服務本身
+RUN find shared/src downloaders/qbittorrent/src -name "*.rs" -exec touch {} + && \
+    cargo build --release --package downloader-qbittorrent && \
+    cp target/release/downloader-qbittorrent /usr/local/bin/downloader-qbittorrent && \
     strip /usr/local/bin/downloader-qbittorrent
 
 # 運行階段

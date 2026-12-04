@@ -582,4 +582,11 @@ Runbook: `docs/runbooks/2026-07-14-tracker-fix-deploy.md`
   - [x] 4（aafb372）V2：過濾與解析一律用去掉版本標記的標題（`03V2` → `03`、`[v2]` 移除）；
     同一發布（去版本號後標題相同）版本號較大的自動取代（含手動指定的 V1、含已在媒體庫的），走既有換版本流程；
     原始項目「重新解析」套用同樣邏輯（黑白第 3 集 [03V2] 目前是 filtered，部署後按一次）
-  - [ ] 部署：core 先（兩個 migration 無；本次一個 migration：subscriptions.overlap_policy）、前端後（前端依賴新欄位）
+  - [ ] 部署：core 先（migration：subscriptions.overlap_policy）、前端後（前端依賴新欄位）；改用 GitHub 建好的映像一起部署
+
+- [ ] 2026-12-04 GitHub Actions 建置映像（使用者：repo 公開、每次 push 建、和上面的功能一起部署）
+  - [x] `.github/workflows/images.yml`：push master → 7 個服務在原生 arm64 runner 建置 → `ghcr.io/zoosewu/rust-bangumi-<服務>`（latest + sha-xxxxxxx）；快取放 GHCR 的 buildcache tag
+  - [x] Rust Dockerfile 拿掉 cache mount（runner 帶不過去），依賴預編譯用空殼 shared + 服務 → 只有 Cargo.toml/lock 變動才重編依賴；本機驗證 pikpak、core 建置成功，改 core 原始碼後依賴層 CACHED、41 秒完成
+  - [x] compose 改 `image:`（IMAGE_REGISTRY / IMAGE_TAG 可覆寫），本機編譯用 `docker-compose.build.yaml`；README 更新流程
+  - [ ] 第一次 Actions 跑完、確認 GHCR 套件公開（新套件預設可能是私有）
+  - [ ] 主機部署（使用者執行）：git pull → compose pull → viewer → core → 其他 → frontend

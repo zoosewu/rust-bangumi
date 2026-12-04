@@ -13,24 +13,20 @@ COPY metadata/Cargo.toml ./metadata/
 
 RUN awk '/^members/{p=1; print "members = ["; print "    \"shared\","; print "    \"metadata\","; next} p&&/^\]/{p=0; print; next} p{next} {print}' Cargo.toml > /tmp/c && mv /tmp/c Cargo.toml
 
-COPY shared/src ./shared/src
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
-    mkdir -p metadata/src && \
+# 預編譯第三方依賴：shared 與服務都用空的原始碼，所以只有 Cargo.toml / Cargo.lock 變動時這層才失效。
+# 編譯結果留在映像層裡（不用 cache mount），GitHub Actions 的 runner 每次都是新的，只帶得過映像層快取。
+RUN mkdir -p shared/src metadata/src && \
+    touch shared/src/lib.rs metadata/src/lib.rs && \
     echo "fn main() {}" > metadata/src/main.rs && \
-    cargo build --release --package metadata-service || true && \
-    rm -rf metadata/src
-
-COPY metadata/src ./metadata/src
-RUN find metadata/src -name "*.rs" -exec touch {} +
-
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
     cargo build --release --package metadata-service && \
-    cp /app/target/release/metadata-service /usr/local/bin/metadata-service && \
+    rm -rf shared/src metadata/src
+
+COPY shared/src ./shared/src
+COPY metadata/src ./metadata/src
+# 複製進來的檔案時間可能比上面的空殼舊，touch 讓 cargo 重新編譯 shared 與服務本身
+RUN find shared/src metadata/src -name "*.rs" -exec touch {} + && \
+    cargo build --release --package metadata-service && \
+    cp target/release/metadata-service /usr/local/bin/metadata-service && \
     strip /usr/local/bin/metadata-service
 
 # 運行階段

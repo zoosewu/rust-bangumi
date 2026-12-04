@@ -13,27 +13,21 @@ COPY core-service/Cargo.toml ./core-service/
 
 RUN awk '/^members/{p=1; print "members = ["; print "    \"shared\","; print "    \"core-service\","; next} p&&/^\]/{p=0; print; next} p{next} {print}' Cargo.toml > /tmp/c && mv /tmp/c Cargo.toml
 
-COPY shared/src ./shared/src
-
-# 預編譯依賴（快取跨 build 共享，shared 只需編譯一次）
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
-    mkdir -p core-service/src && \
+# 預編譯第三方依賴：shared 與服務都用空的原始碼，所以只有 Cargo.toml / Cargo.lock 變動時這層才失效。
+# 編譯結果留在映像層裡（不用 cache mount），GitHub Actions 的 runner 每次都是新的，只帶得過映像層快取。
+RUN mkdir -p shared/src core-service/src && \
+    touch shared/src/lib.rs core-service/src/lib.rs && \
     echo "fn main() {}" > core-service/src/main.rs && \
-    cargo build --release --package core-service || true && \
-    rm -rf core-service/src
+    cargo build --release --package core-service && \
+    rm -rf shared/src core-service/src
 
+COPY shared/src ./shared/src
 COPY core-service/src ./core-service/src
 COPY core-service/migrations ./core-service/migrations
-RUN find core-service/src -name "*.rs" -exec touch {} +
-
-# 最終編譯，binary 複製至 image layer（cache mount 不保留在 image 中）
-RUN --mount=type=cache,id=bangumi-cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=bangumi-cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=bangumi-cargo-target,target=/app/target \
+# 複製進來的檔案時間可能比上面的空殼舊，touch 讓 cargo 重新編譯 shared 與服務本身
+RUN find shared/src core-service/src -name "*.rs" -exec touch {} + && \
     cargo build --release --package core-service && \
-    cp /app/target/release/core-service /usr/local/bin/core-service && \
+    cp target/release/core-service /usr/local/bin/core-service && \
     strip /usr/local/bin/core-service
 
 # 運行階段
