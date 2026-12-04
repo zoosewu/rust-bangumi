@@ -35,11 +35,14 @@ impl FilterEngine {
         }
     }
 
-    /// Apply filter rules to determine if content should be included
+    /// Apply filter rules to determine if content should be included.
+    /// 修正版（V2）用去掉版本標記的標題判斷，和第一版一樣（`services::revision`）。
     pub fn should_include(&self, text: &str) -> bool {
         if self.rules.is_empty() {
             return true;
         }
+        let (text, _) = crate::services::revision::split_revision(text);
+        let text = text.as_ref();
 
         let mut included = true;
 
@@ -114,6 +117,14 @@ mod tests {
 
         assert!(engine.should_include("anime 1080p"));
         assert!(!engine.should_include("anime 720p"));
+    }
+
+    #[test]
+    fn a_revision_is_filtered_like_the_first_release() {
+        // 規則 27 只認得 [03]：[03V2] 也要通過
+        let engine = FilterEngine::new(vec![create_rule(1, true, r"\[\d+\].*\[繁日内嵌\]")]);
+        assert!(engine.should_include("[黑白字幕组]S [03V2] [webRip] [繁日内嵌]"));
+        assert!(!engine.should_include("[黑白字幕组]S [03V2] [webRip] [简日内嵌]"));
     }
 
     #[test]

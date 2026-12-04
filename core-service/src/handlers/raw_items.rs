@@ -328,6 +328,18 @@ pub async fn reparse_item(
         .first::<RawAnimeItem>(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Item not found".to_string()))?;
 
+    // 和抓取時一樣：全域 / 訂閱層級的規則在解析前套用（修正版用去掉版本標記的標題判斷）
+    if crate::services::prefilter::excluded_for(&mut conn, item.subscription_id, &item.title) {
+        crate::services::prefilter::mark_filtered(&mut conn, item_id)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        return Ok(Json(ReparseResponse {
+            success: false,
+            items_processed: 1,
+            items_parsed: 0,
+            message: "Filtered before parsing".to_string(),
+        }));
+    }
+
     match TitleParserService::parse_title(&mut conn, &item.title, item.subscription_id) {
         Ok(Some(parsed)) => {
             let identity = super::fetcher_results::prepare_identity(

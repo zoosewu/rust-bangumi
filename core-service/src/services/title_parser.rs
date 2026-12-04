@@ -134,8 +134,10 @@ impl TitleParserService {
         Ok(result)
     }
 
-    /// 嘗試使用單一解析器解析標題
+    /// 嘗試使用單一解析器解析標題。修正版（V2）用去掉版本標記的標題解析，和第一版一樣。
     pub fn try_parser(parser: &TitleParser, title: &str) -> Result<Option<ParsedResult>, String> {
+        let (title, _) = crate::services::revision::split_revision(title);
+        let title = title.as_ref();
         // 檢查 condition_regex 是否匹配
         let condition_regex = Regex::new(&parser.condition_regex).map_err(|e| {
             format!(
@@ -458,6 +460,24 @@ mod tests {
         assert_eq!(
             parse("[澄空学园&华盟字幕社] 城下町的蒲公英 第01-12话 MP4 720p 合集"),
             (1, Some(12))
+        );
+    }
+
+    #[test]
+    fn a_revision_parses_with_the_parser_of_the_first_release() {
+        // 黑白字幕组的解析器只認得 [03]；V2 的 [03V2] 也要解析成第 3 集
+        let parser = make_parser(
+            1,
+            r"^\[黑白字幕组\]",
+            r"^\[黑白字幕组\](.+?) / .*\[(\d+)\] \[webRip\]",
+        );
+        let title = "[黑白字幕组]我的可爱对黑岩目高不管用 / Kuroiwa Medaka ni Watashi no Kawaii ga Tsuujinai [03V2] [webRip] [AVC-8bit 1080P AAC] [繁日内嵌]";
+        let r = TitleParserService::try_parser(&parser, title)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (r.anime_title.as_str(), r.episode_no),
+            ("我的可爱对黑岩目高不管用", 3)
         );
     }
 

@@ -14,6 +14,7 @@ pub mod overlap;
 pub mod prefilter;
 pub mod registry;
 pub mod reparse;
+pub mod revision;
 pub mod scheduler;
 pub mod sync_service;
 pub mod title_parser;

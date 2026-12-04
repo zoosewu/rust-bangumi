@@ -79,8 +79,15 @@ impl ConflictDetectionService {
     /// When a conflict is auto-resolved, restores remaining links to 'active' status.
     pub async fn detect_and_mark_conflicts(&self) -> Result<ConflictDetectionResult, String> {
         let pool = self.pool.clone();
-        let (skipped, set_aside_link_ids) = tokio::task::spawn_blocking(move || {
+        let (skipped, mut set_aside_link_ids, revisions) = tokio::task::spawn_blocking(move || {
             let mut conn = pool.get().map_err(|e| e.to_string())?;
+            // 修正版（V2）先處理：它要能取代手動指定的第一版
+            let (revised, outdated) =
+                crate::services::revision::apply_newer_revisions(&mut conn)
+                    .map_err(|e| format!("Failed to apply newer revisions: {}", e))?;
+            if !revised.is_empty() {
+                tracing::info!("Newer revisions {:?} replace {:?}", revised, outdated);
+            }
             let deferred = crate::services::version_choice::defer_to_manual_choices(&mut conn)
                 .map_err(|e| format!("Failed to defer to manual choices: {}", e))?;
             if !deferred.is_empty() {
@@ -100,10 +107,12 @@ impl ConflictDetectionService {
                     set_aside
                 );
             }
-            Ok::<_, String>((skipped, set_aside))
+            Ok::<_, String>((skipped, set_aside, (revised, outdated)))
         })
         .await
         .map_err(|e| format!("Batch skip task failed: {}", e))??;
+        let (revised, outdated) = revisions;
+        set_aside_link_ids.extend(outdated);
         if !skipped.is_empty() {
             tracing::info!(
                 "Skipped {} links of batches whose episodes are all downloaded already",
@@ -259,6 +268,7 @@ impl ConflictDetectionService {
             );
         }
 
+        auto_dispatch_link_ids.extend(revised);
         Ok(ConflictDetectionResult {
             conflicts_found,
             auto_dispatch_link_ids,
