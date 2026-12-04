@@ -466,7 +466,7 @@
     - [x] 4 假失敗：建立連結冪等（同一原始項目的同一連結已存在 → 視為成功）；重跑解析同時只跑一個（5a8136a）
     - [x] 5 測試、clippy、fmt、OpenAPI：workspace 517 通過、DB 測試 54 通過、前端 54 通過、clippy 無新警告；
       前端衝突頁與連結詳情本來就逐筆顯示字幕組，不用改
-    - [ ] 部署（使用者執行）：viewer 先、core 後（core 啟動時套用 migration）；前端只有型別定義變更，不用重建
+    - [x] 部署（使用者執行）：viewer 先、core 後（core 啟動時套用 migration）；前端只有型別定義變更，不用重建
     - [ ] 6 部署後：唯讀統計會新出現多少衝突（部署前估計：只有黑岩目高第 1–12 集；10–12 集因 LoliHouse 手動指定，其他字幕組直接變不採用），再和使用者討論環境清理（黑岩目高 1、2 集 / 訂閱 40 / 10–12 集 / 10 筆假失敗 / 自稱惡役千金 2–12 集 0%）
 
 ## 階段 2：資料修復（對應的程式修正部署後才做；全部在 DB 修復完成後）
@@ -570,7 +570,7 @@ Runbook: `docs/runbooks/2026-07-14-tracker-fix-deploy.md`
 - download_scheduler 對 not_found 狀態的處理(`_ => continue` 靜默忽略)
 - ~~主機對外 UDP / DHT 環境檢查~~ — 部署後已自行恢復(connected, DHT 282 節點)
 
-- [ ] 2026-12-03 介面調整 + 重疊集數 + V2（使用者需求，討論後定案）（程式完成，待部署）
+- [x] 2026-12-03 介面調整 + 重疊集數 + V2（使用者需求，討論後定案）（2026-12-04 已部署）
   - [x] 1（239a608）複製按鈕修好（HTTP 下沒有 clipboard API，備用的 textarea 放在 dialog 外被焦點鎖擋住 → 實際沒複製卻顯示成功）；
     動畫頁的訂閱一行一個；動畫 ⇄ 訂閱可直接跳到該筆（網址參數開啟 dialog）
   - [x] 2（1981e3c）依集數顯示：每集一行（採用中的版本 + 狀態），點開才是 diff 樣式的所有版本 + 改用此版本
@@ -582,11 +582,22 @@ Runbook: `docs/runbooks/2026-07-14-tracker-fix-deploy.md`
   - [x] 4（aafb372）V2：過濾與解析一律用去掉版本標記的標題（`03V2` → `03`、`[v2]` 移除）；
     同一發布（去版本號後標題相同）版本號較大的自動取代（含手動指定的 V1、含已在媒體庫的），走既有換版本流程；
     原始項目「重新解析」套用同樣邏輯（黑白第 3 集 [03V2] 目前是 filtered，部署後按一次）
-  - [ ] 部署：core 先（migration：subscriptions.overlap_policy）、前端後（前端依賴新欄位）；改用 GitHub 建好的映像一起部署
+  - [x] 部署：core 先（migration：subscriptions.overlap_policy）、前端後（前端依賴新欄位）；改用 GitHub 建好的映像一起部署
 
-- [ ] 2026-12-04 GitHub Actions 建置映像（使用者：repo 公開、每次 push 建、和上面的功能一起部署）
+- [x] 2026-12-04 GitHub Actions 建置映像（使用者：repo 公開、每次 push 建、和上面的功能一起部署）
   - [x] `.github/workflows/images.yml`：push master → 7 個服務在原生 arm64 runner 建置 → `ghcr.io/zoosewu/rust-bangumi-<服務>`（latest + sha-xxxxxxx）；快取放 GHCR 的 buildcache tag
   - [x] Rust Dockerfile 拿掉 cache mount（runner 帶不過去），依賴預編譯用空殼 shared + 服務 → 只有 Cargo.toml/lock 變動才重編依賴；本機驗證 pikpak、core 建置成功，改 core 原始碼後依賴層 CACHED、41 秒完成
   - [x] compose 改 `image:`（IMAGE_REGISTRY / IMAGE_TAG 可覆寫），本機編譯用 `docker-compose.build.yaml`；README 更新流程
-  - [ ] 第一次 Actions 跑完、確認 GHCR 套件公開（新套件預設可能是私有）
-  - [ ] 主機部署（使用者執行）：git pull → compose pull → viewer → core → 其他 → frontend
+  - [x] 第一次 Actions 跑完、確認 GHCR 套件公開（新套件預設可能是私有）
+  - [x] 主機部署（使用者執行）：git pull → compose pull → viewer → core → 其他 → frontend
+  - 部署後檢查（2026-12-04）：7 個服務都跑 GHCR 映像且 healthy、migration 20261203 已套用、21 個訂閱都是 first_started、/subscriptions/:id/episodes 正常
+  - [ ] 黑岩目高 3–9 集訂閱 40 的版本還沒被重疊規則排除：偵測只在有新連結時才跑，部署後還沒觸發
+  - [ ] 舊殘留：黒ネズミたち 10–12 集連結已不採用但下載仍是 downloading（11-18 起停滯）；訂閱 40 的 2、10–12 集等 completed 下載連結已不採用，檔案還在下載目錄
+  - [ ] 6 筆假失敗 raw item（duplicate key）等下一次重跑（確認解析器 / 改前置過濾 / 新增訂閱時觸發）
+  - [x] 修正（使用者同意 A + B）：
+    - A：core 啟動時跑一次衝突偵測，部署帶來的新規則立刻套用
+    - B：每次偵測後對帳，取消所有不採用版本（resolved，或過濾且非手動）還留著的下載（downloading / downloader_error / completed），不只這次才排除的；`ConflictDetectionResult.set_aside_link_ids` 移除
+    - 測試：DB 測試 `downloads_of_versions_no_longer_adopted_are_unneeded`；core 測試全過（含 DB 測試）
+    - 正式環境唯讀預覽：會取消黑岩目高 684–686（黒ネズミたち 10–12）、710–712、717、718（訂閱 40 的 1、2、10–12 集）；部署後重疊規則再排除訂閱 40 的 3–9 集並取消 709、713–716、719
+  - [ ] 部署 core（使用者執行），之後檢查上述下載已取消、qB 種子已刪；再按黑白第 3 集 V2 的重新解析
+

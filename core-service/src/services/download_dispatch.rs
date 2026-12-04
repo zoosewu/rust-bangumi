@@ -489,18 +489,34 @@ impl DownloadDispatchService {
             .detect_and_mark_conflicts()
             .await
             .map_err(|e| format!("Conflict detection failed, nothing dispatched: {}", e))?;
-        if !detected.set_aside_link_ids.is_empty() {
-            // 被重疊集數設定換掉的版本：進行中的下載取消（已在媒體庫的檔案由新版本同步後取代）
-            if let Err(e) =
-                crate::services::download_cancel::DownloadCancelService::new(self.db_pool.clone())
-                    .cancel_downloads_for_links(&detected.set_aside_link_ids)
-                    .await
-            {
-                tracing::warn!("Failed to cancel downloads of set-aside versions: {}", e);
-            }
+        // 不採用的版本還留著的下載（進行中或下載完還沒進媒體庫）一律取消，連同種子和檔案；
+        // 已在媒體庫的檔案由採用的版本同步後取代
+        if let Err(e) = self.cancel_unneeded_downloads().await {
+            tracing::warn!("Failed to cancel downloads of versions not adopted: {}", e);
         }
         self.dispatch_new_links(merge_link_ids(link_ids, detected.auto_dispatch_link_ids))
             .await
+    }
+
+    async fn cancel_unneeded_downloads(&self) -> Result<(), String> {
+        let link_ids = {
+            let mut conn = self.db_pool.get().map_err(|e| e.to_string())?;
+            crate::services::download_cancel::links_with_unneeded_downloads(&mut conn)
+                .map_err(|e| e.to_string())?
+        };
+        if link_ids.is_empty() {
+            return Ok(());
+        }
+        let cancelled =
+            crate::services::download_cancel::DownloadCancelService::new(self.db_pool.clone())
+                .cancel_downloads_for_links(&link_ids)
+                .await?;
+        tracing::info!(
+            "Cancelled {} downloads of versions not adopted (links {:?})",
+            cancelled,
+            link_ids
+        );
+        Ok(())
     }
 
     /// Retry dispatching links that have no_downloader status for given download types.

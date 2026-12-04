@@ -61,6 +61,21 @@ async fn main() -> anyhow::Result<()> {
     // 啟動時從資料庫載入已有的所有服務模塊
     load_existing_services(&app_state).await;
 
+    // 啟動時跑一次衝突偵測：部署帶來的新規則（重疊集數、V2…）立刻套用到現有的連結，
+    // 不用等下一筆新連結進來
+    {
+        let state = app_state.clone();
+        tokio::spawn(async move {
+            if let Err(e) = state
+                .dispatch_service
+                .detect_conflicts_and_dispatch(&state.conflict_detection, vec![])
+                .await
+            {
+                tracing::warn!("Startup conflict detection failed: {}", e);
+            }
+        });
+    }
+
     // 啟動 FetchScheduler
     let scheduler = std::sync::Arc::new(services::FetchScheduler::new(app_state.db.clone()));
     let scheduler_clone = scheduler.clone();

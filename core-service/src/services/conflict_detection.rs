@@ -10,8 +10,6 @@ pub struct ConflictDetectionResult {
     pub conflicts_found: usize,
     /// Link IDs that were restored to 'active' after conflict auto-resolution and need dispatch.
     pub auto_dispatch_link_ids: Vec<i32>,
-    /// 依訂閱的重疊集數設定改為不採用的連結：它們進行中的下載要取消
-    pub set_aside_link_ids: Vec<i32>,
 }
 
 /// 合集 torrent 涵蓋的每一集，在同一季都已有其他 link 的有效下載（不是 failed / cancelled），
@@ -79,7 +77,7 @@ impl ConflictDetectionService {
     /// When a conflict is auto-resolved, restores remaining links to 'active' status.
     pub async fn detect_and_mark_conflicts(&self) -> Result<ConflictDetectionResult, String> {
         let pool = self.pool.clone();
-        let (skipped, mut set_aside_link_ids, revisions) = tokio::task::spawn_blocking(move || {
+        let (skipped, revised) = tokio::task::spawn_blocking(move || {
             let mut conn = pool.get().map_err(|e| e.to_string())?;
             // 修正版（V2）先處理：它要能取代手動指定的第一版
             let (revised, outdated) =
@@ -107,12 +105,10 @@ impl ConflictDetectionService {
                     set_aside
                 );
             }
-            Ok::<_, String>((skipped, set_aside, (revised, outdated)))
+            Ok::<_, String>((skipped, revised))
         })
         .await
         .map_err(|e| format!("Batch skip task failed: {}", e))??;
-        let (revised, outdated) = revisions;
-        set_aside_link_ids.extend(outdated);
         if !skipped.is_empty() {
             tracing::info!(
                 "Skipped {} links of batches whose episodes are all downloaded already",
@@ -272,7 +268,6 @@ impl ConflictDetectionService {
         Ok(ConflictDetectionResult {
             conflicts_found,
             auto_dispatch_link_ids,
-            set_aside_link_ids,
         })
     }
 

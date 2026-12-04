@@ -13,6 +13,25 @@ const CANCELLABLE_STATUSES: [&str; 3] = ["downloading", "downloader_error", "com
 /// downloaded for them again, and a synced episode has already been moved to the library.
 const TORRENT_UNNEEDED_STATUSES: [&str; 3] = ["cancelled", "failed", "synced"];
 
+/// 不採用的版本（被換掉，或被過濾且不是手動指定）還留著種子或檔案的連結。
+/// 每次偵測都整批對帳，所以以前被換掉、當時沒取消的下載也會被清掉；
+/// 還在衝突中（等使用者選）的版本仍是 active，不算在內。
+pub fn links_with_unneeded_downloads(conn: &mut PgConnection) -> QueryResult<Vec<i32>> {
+    use crate::schema::anime_links;
+    downloads::table
+        .inner_join(anime_links::table)
+        .filter(downloads::status.eq_any(CANCELLABLE_STATUSES))
+        .filter(
+            anime_links::link_status
+                .eq("resolved")
+                .or(anime_links::filtered_flag.and(anime_links::manual_choice.eq(false))),
+        )
+        .select(downloads::link_id)
+        .distinct()
+        .order(downloads::link_id)
+        .load(conn)
+}
+
 /// A download whose torrent is to be removed: (download_id, module_id, torrent_hash).
 pub type TorrentRef = (i32, Option<i32>, Option<String>);
 
@@ -158,6 +177,60 @@ impl DownloadCancelService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::identity::test_db;
+
+    #[derive(QueryableByName)]
+    struct Id {
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        id: i32,
+    }
+
+    fn insert(conn: &mut PgConnection, sql: &str) -> i32 {
+        diesel::sql_query(sql).get_result::<Id>(conn).unwrap().id
+    }
+
+    /// 一個版本與它的下載（link_status, filtered, manual, 下載狀態）；回傳 link id
+    fn version(conn: &mut PgConnection, state: (&str, bool, bool), status: &str) -> i32 {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let work = insert(conn, &format!("INSERT INTO anime_works (title, created_at, updated_at) VALUES ('對帳測試{n}', now(), now()) RETURNING work_id AS id"));
+        let season = insert(conn, "INSERT INTO seasons (year, season, created_at) VALUES (2096, 'winter', now()) ON CONFLICT (year, season) DO UPDATE SET year = EXCLUDED.year RETURNING season_id AS id");
+        let anime = insert(conn, &format!("INSERT INTO animes (work_id, series_no, season_id, created_at, updated_at) VALUES ({work}, 1, {season}, now(), now()) RETURNING anime_id AS id"));
+        let group = insert(conn, "INSERT INTO subtitle_groups (group_name) VALUES ('對帳組') ON CONFLICT (group_name) DO UPDATE SET group_name = EXCLUDED.group_name RETURNING group_id AS id");
+        let (link_status, filtered, manual) = state;
+        let link = insert(conn, &format!("INSERT INTO anime_links (anime_id, group_id, episode_no, title, url, source_hash, filtered_flag, link_status, manual_choice) VALUES ({anime}, {group}, 1, 't', 'u-reconcile-{n}', 'reconcile-test-{n}', {filtered}, '{link_status}', {manual}) RETURNING link_id AS id"));
+        insert(conn, &format!("INSERT INTO downloads (link_id, downloader_type, status) VALUES ({link}, 'qbittorrent', '{status}') RETURNING download_id AS id"));
+        link
+    }
+
+    const ADOPTED: (&str, bool, bool) = ("active", false, false);
+    const SET_ASIDE: (&str, bool, bool) = ("resolved", false, false);
+    const FILTERED: (&str, bool, bool) = ("active", true, false);
+    const CHOSEN_BY_HAND: (&str, bool, bool) = ("active", true, true);
+
+    #[test]
+    #[ignore = "needs DATABASE_TEST_URL"]
+    fn downloads_of_versions_no_longer_adopted_are_unneeded() {
+        let mut conn = test_db::conn();
+        let stalled = version(&mut conn, SET_ASIDE, "downloading");
+        let downloaded = version(&mut conn, SET_ASIDE, "completed");
+        let filtered = version(&mut conn, FILTERED, "downloader_error");
+        // 留著：採用中的、手動指定的、已進媒體庫或已結束的
+        let kept = [
+            version(&mut conn, ADOPTED, "downloading"),
+            version(&mut conn, ADOPTED, "completed"),
+            version(&mut conn, CHOSEN_BY_HAND, "downloading"),
+            version(&mut conn, SET_ASIDE, "synced"),
+            version(&mut conn, SET_ASIDE, "cancelled"),
+            version(&mut conn, FILTERED, "failed"),
+        ];
+
+        let unneeded = links_with_unneeded_downloads(&mut conn).unwrap();
+        assert!([stalled, downloaded, filtered]
+            .iter()
+            .all(|l| unneeded.contains(l)));
+        assert!(kept.iter().all(|l| !unneeded.contains(l)));
+    }
 
     fn target(id: i32, module: Option<i32>, hash: Option<&str>) -> TorrentRef {
         (id, module, hash.map(str::to_string))
